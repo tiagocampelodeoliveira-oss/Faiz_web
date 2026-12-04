@@ -90,7 +90,7 @@ if (token) {
     const tasks = [{ id: 'acad1', title: 'Academia', date: amanha, start: 420, end: 480, category: 'pessoal', color: 'green', status: 'pendente', createdAt: 0 }];
     const frases: [string, (r: any) => boolean][] = [
       ['padaria mais proxima de mim', (r) => r.nearby?.osm?.includes('shop=bakery')],
-      ['posto de gasolina mais proximo de mim', (r) => r.nearby?.osm?.includes('amenity=fuel')],
+      ['manda mensagem pro meu pai confirmando o aniversário no domingo', (r) => !!r.zap?.texto && (r.links || []).some((l: any) => l.href.startsWith('https://wa.me/')) && !/não consigo/i.test(r.text)],
       ['quero correr amanhã depois do trabalho e jantar com a Ana às 21h', (r) => (r.ops || []).length >= 2 && (r.plan || []).some((p: any) => p.start === 1260)],
       ['marca uma reunião', (r) => !r.ops && /\?/.test(r.text)],
       ['cancela a academia de amanhã e coloca corrida às 7', (r) => (r.ops || []).some((o: any) => o.type === 'remove' && o.id === 'acad1') && (r.ops || []).some((o: any) => o.type === 'add' && o.task.start === 420)],
