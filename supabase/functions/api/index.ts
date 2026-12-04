@@ -413,6 +413,32 @@ async function nearby(body: Record<string, any>): Promise<Response> {
       } catch (e) { diag.push(`photon ${String((e as Error).name)}`); break; }
     }
   }
+  if (places.length < 3 && (termo || osm.length)) {
+    // Reserva 2: Nominatim (OpenStreetMap), procura pelo nome do tipo de lugar num quadrado em volta da pessoa.
+    const termos = [...new Set([termo, ...osm.map((t) => t.split('=')[1].replace(/_/g, ' '))].filter(Boolean))].slice(0, 2);
+    for (const d of [0.03, 0.08]) {
+      const achou: typeof places = [];
+      for (const t of termos) {
+        try {
+          const vb = [lon - d, lat + d, lon + d, lat - d].map((x) => x.toFixed(5)).join(',');
+          const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=20&bounded=1&countrycodes=br&accept-language=pt-BR&viewbox=${vb}&q=${encodeURIComponent(t)}`, { headers: { ...ua, Accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
+          if (!r.ok) { diag.push(`nominatim ${r.status}`); continue; }
+          const j = await r.json();
+          for (const e of Array.isArray(j) ? j : []) {
+            const p = { lat: Number(e.lat), lon: Number(e.lon) };
+            if (!Number.isFinite(p.lat)) continue;
+            const a = e.address || {};
+            achou.push({ nome: e.name || cap(termo) || 'Sem nome', lat: p.lat, lon: p.lon, dist: distM(here, p), endereco: [a.road, a.house_number].filter(Boolean).join(', ') });
+          }
+          diag.push(`nominatim ${d} ${t} ${achou.length}`);
+        } catch (e) { diag.push(`nominatim ${String((e as Error).name)}`); }
+      }
+      const vistos = new Set<string>();
+      const novos = achou.filter((p) => { const k = p.lat.toFixed(4) + ',' + p.lon.toFixed(4); if (vistos.has(k)) return false; vistos.add(k); return true; });
+      if (novos.length > places.length) places = novos;
+      if (places.length >= 3) break;
+    }
+  }
   if (places.length < 3 && osm.length) {
     const prev = places;
     for (const radius of [2500, 8000]) {
